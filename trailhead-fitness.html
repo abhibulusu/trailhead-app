@@ -473,7 +473,9 @@ const EXERCISES = [
 
 /* ---------- PHOTO SCAN (equipment identification via Trailhead API) ---------- */
 // Point this at your running TrailheadApi instance (see TrailheadApi/README or Properties/launchSettings.json).
-const API_BASE = 'https://localhost:7171';
+// http://localhost:5218 matches the port a plain `dotnet run` binds by default (the "http" launch
+// profile) — no --launch-profile flag needed. Testing on a phone? See TrailheadApi/README for LAN setup.
+const API_BASE = 'http://localhost:5218';
 
 const scanBtn = document.getElementById('scanBtn');
 const scanBtnLabel = document.getElementById('scanBtnLabel');

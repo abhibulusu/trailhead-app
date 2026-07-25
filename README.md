@@ -21,7 +21,7 @@ Currently wired to **Google Gemini's free tier** for testing (no billing setup n
 ```
 cd TrailheadApi
 dotnet user-secrets set "Gemini:ApiKey" "your-key"
-dotnet run --launch-profile https
+dotnet run
 ```
 
-The API listens on `https://localhost:7171` by default (see [TrailheadApi/Properties/launchSettings.json](TrailheadApi/Properties/launchSettings.json)). If you change the port or deploy it elsewhere, update `API_BASE` near the top of the `<script>` block in [trailhead-fitness.html](trailhead-fitness.html).
+The API listens on `http://localhost:5218` by default — that's what `API_BASE` in [trailhead-fitness.html](trailhead-fitness.html) expects. If you change the port, testing on a phone, or deploy elsewhere, see [TrailheadApi/README.md](TrailheadApi/README.md) and update `API_BASE` near the top of the `<script>` block in [trailhead-fitness.html](trailhead-fitness.html) to match.
