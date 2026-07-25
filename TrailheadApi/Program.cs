@@ -11,6 +11,14 @@ builder.Services.AddHttpClient<AnthropicVisionService>(client =>
     client.Timeout = TimeSpan.FromSeconds(20);
 });
 
+// Active provider for now — Gemini's free tier, for testing without an Anthropic API key.
+// Swap the endpoint below back to AnthropicVisionService to switch providers.
+builder.Services.AddHttpClient<GeminiVisionService>(client =>
+{
+    client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Trailhead", policy =>
@@ -29,7 +37,7 @@ app.UseCors("Trailhead");
 
 app.MapGet("/", () => "Trailhead API is running.");
 
-app.MapPost("/api/identify-equipment", async (HttpRequest request, AnthropicVisionService vision, ILogger<Program> logger, CancellationToken ct) =>
+app.MapPost("/api/identify-equipment", async (HttpRequest request, GeminiVisionService vision, ILogger<Program> logger, CancellationToken ct) =>
 {
     if (!request.HasFormContentType)
         return Results.BadRequest(new { error = "Send the photo as multipart/form-data with a 'photo' field." });
