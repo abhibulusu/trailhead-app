@@ -16,6 +16,10 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!-- Google Identity Services — powers the optional "Sign in with Google" button. Requires the
+     page be served over http(s) (not opened as a file:// page) and a Client ID configured
+     below in the script — see TrailheadApi/README.md or the comment near GOOGLE_CLIENT_ID. -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root{
     --ink:#16241C;
@@ -67,6 +71,32 @@
     color:var(--ink-soft);
     font-size:15px;
   }
+
+  /* account bar */
+  .account-bar{
+    display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+    margin-bottom:18px;
+  }
+  #gsiButton{display:flex;justify-content:center;}
+  .gsi-setup-note{font-size:11.5px;color:var(--ink-soft);font-style:italic;}
+  .account-signed-in{
+    display:none;align-items:center;gap:8px;
+    background:var(--surface);border:1.5px solid var(--line);border-radius:20px;
+    padding:6px 8px 6px 6px;
+  }
+  .account-signed-in img{width:26px;height:26px;border-radius:50%;}
+  .account-signed-in span{font-size:13px;font-weight:700;color:var(--ink);}
+  .account-signed-in button{
+    background:none;color:var(--ink-soft);font-size:12px;font-weight:700;
+    padding:2px 4px;
+  }
+  .account-signed-in button:hover{color:var(--ink);}
+  .profile-btn{
+    display:flex;align-items:center;gap:6px;
+    background:var(--surface);border:1.5px solid var(--line);border-radius:20px;
+    padding:8px 14px;font-size:13px;font-weight:800;color:var(--ink-soft);
+  }
+  .profile-btn:hover{border-color:var(--primary);color:var(--primary-dark);}
 
   /* trail step indicator */
   .trail{
@@ -309,18 +339,71 @@
   .scan-result.warn{background:var(--accent-soft);border:1.5px solid var(--accent);color:var(--ink);}
   .scan-result.err{background:#FBEAEA;border:1.5px solid #D9534F;color:#8A2F2A;}
 
-  .my-gym-banner{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    background:var(--accent-soft);
-    border:1.5px solid var(--accent);
-    border-radius:14px;
-    padding:12px 14px;
-    margin-bottom:18px;
+  /* saved gyms — chip picker on step 1 */
+  .gym-chip-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .gym-chip-label{font-size:12.5px;font-weight:700;color:var(--ink-soft);}
+  .gym-chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .gym-chip{
+    background:var(--accent-soft);border:1.5px solid var(--accent);color:var(--primary-dark);
+    border-radius:20px;padding:6px 14px;font-size:12.5px;font-weight:800;
   }
-  .my-gym-text{display:flex;flex-direction:column;line-height:1.3;}
-  .my-gym-text strong{font-family:'Fraunces',serif;font-size:15px;color:var(--primary-dark);}
-  .my-gym-text span{font-size:12px;color:var(--ink-soft);}
+  .gym-chip:hover{background:var(--accent);color:#fff;}
   .btn-primary.small{padding:9px 16px;font-size:13px;flex-shrink:0;}
+
+  /* profile modal */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(22,36,28,0.45);
+    align-items:flex-start;justify-content:center;z-index:100;
+    padding:calc(20px + env(safe-area-inset-top)) 16px 20px;overflow-y:auto;
+  }
+  .modal-panel{
+    background:var(--surface);border-radius:20px;box-shadow:var(--shadow);
+    max-width:480px;width:100%;padding:24px 20px;position:relative;
+  }
+  .modal-close{
+    position:absolute;top:16px;right:16px;background:none;color:var(--ink-soft);
+    font-size:20px;line-height:1;padding:4px;
+  }
+  .modal-close:hover{color:var(--ink);}
+  .modal-panel h2{font-family:'Fraunces',serif;font-weight:600;font-size:21px;margin:0 8px 4px 0;}
+  .modal-section-title{
+    font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;
+    color:var(--primary-dark);margin:22px 0 10px;
+  }
+
+  .field-row{display:flex;gap:10px;margin-bottom:12px;}
+  .field{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .field label{font-size:12.5px;font-weight:700;color:var(--ink-soft);}
+  .field input, .field select{
+    border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-family:inherit;font-size:14px;color:var(--ink);background:var(--bg);
+    width:100%;
+  }
+  .field-error{color:#B3261E;font-size:12.5px;margin:0 0 10px;display:none;}
+
+  .calorie-result{
+    display:none;text-align:center;padding:14px;margin-top:12px;
+    background:var(--primary-soft);border-radius:14px;
+  }
+  .calorie-result strong{display:block;font-family:'Fraunces',serif;font-size:19px;color:var(--primary-dark);}
+  .calorie-result span{font-size:12.5px;color:var(--ink-soft);}
+
+  .gym-row{
+    display:flex;align-items:center;gap:10px;
+    border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+  }
+  .gym-row-name{flex:1;font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gym-row-count{font-size:12px;color:var(--ink-soft);flex-shrink:0;}
+  .gym-row-del{background:none;color:#B3261E;font-size:12px;font-weight:700;flex-shrink:0;}
+  .empty-note{font-size:13px;color:var(--ink-soft);margin:0;}
+
+  .history-item{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    border-bottom:1px dashed var(--line);padding:8px 0;font-size:13px;
+  }
+  .history-item:last-child{border-bottom:none;}
+  .history-item strong{font-weight:700;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .history-item span{color:var(--ink-soft);font-size:12px;flex-shrink:0;}
 </style>
 </head>
 <body>
@@ -334,6 +417,16 @@
     <div class="tagline">Walk into any gym. Walk out knowing exactly what to do.</div>
   </header>
 
+  <div class="account-bar">
+    <div id="gsiButton"></div>
+    <div class="account-signed-in" id="accountSignedIn">
+      <img id="accountAvatar" alt="">
+      <span id="accountName"></span>
+      <button id="signOutBtn" type="button">Sign out</button>
+    </div>
+    <button class="profile-btn" id="profileBtn" type="button">⚙ Profile & Stats</button>
+  </div>
+
   <div class="trail">
     <div class="fill" id="trailFill" style="width:0%"></div>
     <div class="step-marker active" id="marker1"><div class="dot">1</div><div class="label">Scout the floor</div></div>
@@ -343,12 +436,9 @@
 
   <!-- STEP 1 -->
   <div class="panel" id="step1">
-    <div class="my-gym-banner" id="myGymBanner" style="display:none">
-      <div class="my-gym-text">
-        <strong id="myGymName">My Gym</strong>
-        <span>saved and ready</span>
-      </div>
-      <button class="btn-primary small" id="useMyGym">Continue →</button>
+    <div class="gym-chip-row" id="gymChipRow" style="display:none">
+      <span class="gym-chip-label">Which gym are you at?</span>
+      <div class="gym-chips" id="gymChips"></div>
     </div>
     <h2>What's here today?</h2>
     <p class="sub">Tap everything you can see on the floor. Don't know what something's called? Just skip it — we'll build around what you're sure of.</p>
@@ -359,7 +449,7 @@
     <div class="scan-result" id="scanResult"></div>
     <div class="grid" id="equipGrid"></div>
     <div class="actions">
-      <button class="btn-ghost" id="saveGymBtn" style="display:none">💾 Save as My Gym</button>
+      <button class="btn-ghost" id="saveGymBtn" style="display:none">💾 Save this floor as a gym</button>
       <button class="btn-primary" id="toStep2" disabled>Next: pick a focus →</button>
     </div>
   </div>
@@ -388,6 +478,66 @@
   </div>
 
   <div class="footnote">Not affiliated with any gym chain. Just here to make the floor less intimidating.</div>
+</div>
+
+<!-- PROFILE & STATS MODAL -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-panel">
+    <button class="modal-close" id="closeProfileBtn" type="button" aria-label="Close">✕</button>
+    <h2>Your Profile</h2>
+    <p class="sub" style="margin:0 0 16px;">Used to estimate your maintenance calories and pick a sensible default focus. Nothing here leaves your device.</p>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="profAge">Age</label>
+        <input type="number" id="profAge" min="13" max="100" placeholder="30">
+      </div>
+      <div class="field">
+        <label for="profSex">Biological sex</label>
+        <select id="profSex">
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+          <option value="other">Prefer not to say</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="profHeightFt">Height (ft)</label>
+        <input type="number" id="profHeightFt" min="3" max="8" placeholder="5">
+      </div>
+      <div class="field">
+        <label for="profHeightIn">Height (in)</label>
+        <input type="number" id="profHeightIn" min="0" max="11" placeholder="7">
+      </div>
+      <div class="field">
+        <label for="profWeight">Weight (lb)</label>
+        <input type="number" id="profWeight" min="60" max="600" placeholder="160">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="activityLevel">Activity level</label>
+        <select id="activityLevel"></select>
+      </div>
+    </div>
+
+    <p class="field-error" id="profileError"></p>
+
+    <div class="actions" style="justify-content:flex-end;margin-top:6px;">
+      <button class="btn-primary" id="saveProfileBtn" type="button">Calculate & Save</button>
+    </div>
+
+    <div class="calorie-result" id="calorieResult"></div>
+
+    <div class="modal-section-title">Your Gyms</div>
+    <div id="gymsList"></div>
+
+    <div class="modal-section-title">Recent Workouts</div>
+    <div id="historyList"></div>
+  </div>
 </div>
 
 <script>
@@ -545,9 +695,9 @@ function showScanResult(info){
   scanResult.style.display = 'block';
 }
 
-/* ---------- SAVE MY GYM (localStorage, with in-memory fallback) ---------- */
+/* ---------- LOCAL STORAGE (with in-memory fallback) ---------- */
 const MEM_FALLBACK = {};
-const gymStore = {
+const localStore = {
   get(key){
     try { return localStorage.getItem(key); }
     catch(e){ return MEM_FALLBACK[key] ?? null; }
@@ -555,17 +705,115 @@ const gymStore = {
   set(key, val){
     try { localStorage.setItem(key, val); }
     catch(e){ MEM_FALLBACK[key] = val; }
+  },
+  remove(key){
+    try { localStorage.removeItem(key); }
+    catch(e){ delete MEM_FALLBACK[key]; }
   }
 };
-function getSavedGym(){
-  const raw = gymStore.get('trailhead-my-gym');
-  if(!raw) return null;
-  try { return JSON.parse(raw); } catch(e){ return null; }
+
+/* ---------- ACCOUNT (google identity, profile, saved gyms, workout history) ---------- */
+// Everything here lives only in this browser (localStorage) — there is no backend account
+// system. Signing in with Google just personalizes the greeting; it doesn't sync data
+// across devices. See TrailheadApi/README.md if you want to change that later.
+function loadAccount(){
+  const raw = localStore.get('trailhead-account');
+  let account = null;
+  try { account = raw ? JSON.parse(raw) : null; } catch(e){ account = null; }
+  if(!account) account = { google: null, profile: null, gyms: [], history: [] };
+  account.gyms = account.gyms || [];
+  account.history = account.history || [];
+
+  // one-time migration from the old single-slot "My Gym" feature
+  if(account.gyms.length === 0){
+    const legacyRaw = localStore.get('trailhead-my-gym');
+    if(legacyRaw){
+      try{
+        const legacy = JSON.parse(legacyRaw);
+        if(legacy && legacy.equipment && legacy.equipment.length){
+          account.gyms.push({ id: 'gym-' + Date.now(), name: legacy.name || 'My Gym', equipment: legacy.equipment });
+        }
+      } catch(e){}
+      localStore.remove('trailhead-my-gym');
+    }
+  }
+  return account;
 }
-function saveGym(equipmentArray){
-  const name = 'My Gym';
-  gymStore.set('trailhead-my-gym', JSON.stringify({name, equipment: equipmentArray}));
+function saveAccount(){ localStore.set('trailhead-account', JSON.stringify(account)); }
+
+let account = loadAccount();
+saveAccount();
+
+/* ---------- GOOGLE SIGN-IN ---------- */
+// Create your own OAuth client ID at https://console.cloud.google.com/apis/credentials
+// ("Create Credentials" -> "OAuth client ID" -> "Web application"), then add the exact
+// origin you're serving this page from to "Authorized JavaScript origins". Google Identity
+// Services requires http(s) — it will not initialize if this file is opened as file://.
+// Sign-in is entirely optional; every other feature works fully without it.
+const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+
+function decodeJwtPayload(token){
+  // Client-side decode only — the signature is not verified. That's acceptable here since
+  // the payload is only ever used to personalize the UI (name/photo), never for
+  // authorization or any security-sensitive decision.
+  const payload = token.split('.')[1];
+  const json = decodeURIComponent(
+    atob(payload.replace(/-/g,'+').replace(/_/g,'/'))
+      .split('').map(c => '%' + c.charCodeAt(0).toString(16).padStart(2,'0')).join('')
+  );
+  return JSON.parse(json);
 }
+
+function handleCredentialResponse(response){
+  const payload = decodeJwtPayload(response.credential);
+  account.google = { id: payload.sub, name: payload.name, email: payload.email, picture: payload.picture };
+  saveAccount();
+  renderAccountBar();
+}
+
+function initGoogleSignIn(){
+  if(GOOGLE_CLIENT_ID.startsWith('YOUR_')){
+    document.getElementById('gsiButton').innerHTML = '<span class="gsi-setup-note">Google Sign-In needs setup — see README</span>';
+    return;
+  }
+  if(!window.google || !window.google.accounts) return; // script blocked or offline — fail quietly
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleCredentialResponse });
+  google.accounts.id.renderButton(document.getElementById('gsiButton'), { theme:'outline', size:'medium', shape:'pill' });
+}
+
+function signOut(){
+  account.google = null;
+  saveAccount();
+  renderAccountBar();
+}
+document.getElementById('signOutBtn').addEventListener('click', signOut);
+
+function renderAccountBar(){
+  const signedInEl = document.getElementById('accountSignedIn');
+  const gsiEl = document.getElementById('gsiButton');
+  const avatarImg = document.getElementById('accountAvatar');
+  if(account.google){
+    if(account.google.picture){ avatarImg.src = account.google.picture; avatarImg.style.display = 'inline-block'; }
+    else { avatarImg.style.display = 'none'; }
+    document.getElementById('accountName').textContent = 'Hi, ' + ((account.google.name || '').split(' ')[0] || 'there');
+    signedInEl.style.display = 'flex';
+    gsiEl.style.display = 'none';
+  } else {
+    signedInEl.style.display = 'none';
+    gsiEl.style.display = 'block';
+  }
+}
+renderAccountBar();
+
+// The GSI script tag is async, so poll briefly for it instead of assuming it's ready.
+window.addEventListener('load', ()=>{
+  let tries = 0;
+  const t = setInterval(()=>{
+    tries++;
+    if(window.google && window.google.accounts){ clearInterval(t); initGoogleSignIn(); }
+    else if(tries > 20){ clearInterval(t); } // ~4s — give up quietly (offline, blocked script, etc.)
+  }, 200);
+});
 
 /* ---------- STATE ---------- */
 let state = {
@@ -573,7 +821,8 @@ let state = {
   goal: null,
   workout: [],
   doneIds: new Set(),
-  usedIdsHistory: new Set() // for swap variety
+  usedIdsHistory: new Set(), // for swap variety
+  historyLogged: false
 };
 
 /* ---------- STEP 1: build equipment grid ---------- */
@@ -601,16 +850,6 @@ EQUIPMENT.forEach(e=>{
   equipGrid.appendChild(tile);
 });
 
-/* ---------- SAVE MY GYM: wire up banner + save button ---------- */
-document.getElementById('saveGymBtn').addEventListener('click', ()=>{
-  saveGym(Array.from(state.equipment));
-  const btn = document.getElementById('saveGymBtn');
-  const original = btn.textContent;
-  btn.textContent = '✓ Saved';
-  setTimeout(()=>{ btn.textContent = original; }, 1600);
-  showMyGymBanner();
-});
-
 function applyEquipment(idArray){
   state.equipment = new Set();
   Object.values(tileEls).forEach(t=>t.classList.remove('on'));
@@ -618,24 +857,169 @@ function applyEquipment(idArray){
   refreshStepControls();
 }
 
-function showMyGymBanner(){
-  const saved = getSavedGym();
-  const banner = document.getElementById('myGymBanner');
-  if(saved && saved.equipment && saved.equipment.length){
-    document.getElementById('myGymName').textContent = saved.name || 'My Gym';
-    banner.style.display = 'flex';
-  } else {
-    banner.style.display = 'none';
-  }
+/* ---------- SAVED GYMS: chip picker (step 1) + management (profile modal) ---------- */
+function renderGymChips(){
+  const row = document.getElementById('gymChipRow');
+  const chips = document.getElementById('gymChips');
+  chips.innerHTML = '';
+  if(account.gyms.length === 0){ row.style.display = 'none'; return; }
+  row.style.display = 'flex';
+  account.gyms.forEach(g=>{
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'gym-chip';
+    chip.textContent = g.name;
+    chip.addEventListener('click', ()=> applyEquipment(g.equipment));
+    chips.appendChild(chip);
+  });
 }
-document.getElementById('useMyGym').addEventListener('click', ()=>{
-  const saved = getSavedGym();
-  if(saved) { applyEquipment(saved.equipment); setStep(2); }
+renderGymChips();
+
+document.getElementById('saveGymBtn').addEventListener('click', ()=>{
+  const name = window.prompt('Name this gym (e.g. "LA Fitness — Main St")', '');
+  if(!name || !name.trim()) return;
+  account.gyms.push({ id: 'gym-' + Date.now(), name: name.trim(), equipment: Array.from(state.equipment) });
+  saveAccount();
+  renderGymChips();
+  renderGymsList();
+  const btn = document.getElementById('saveGymBtn');
+  const original = btn.textContent;
+  btn.textContent = '✓ Saved';
+  setTimeout(()=>{ btn.textContent = original; }, 1600);
 });
-showMyGymBanner();
+
+function renderGymsList(){
+  const list = document.getElementById('gymsList');
+  list.innerHTML = '';
+  if(account.gyms.length === 0){
+    const p = document.createElement('p');
+    p.className = 'empty-note';
+    p.textContent = 'No gyms saved yet — tap equipment on Step 1, then "Save this floor as a gym".';
+    list.appendChild(p);
+    return;
+  }
+  account.gyms.forEach(g=>{
+    const row = document.createElement('div');
+    row.className = 'gym-row';
+
+    const name = document.createElement('span');
+    name.className = 'gym-row-name';
+    name.textContent = g.name;
+
+    const count = document.createElement('span');
+    count.className = 'gym-row-count';
+    count.textContent = `${g.equipment.length} item${g.equipment.length === 1 ? '' : 's'}`;
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'gym-row-del';
+    delBtn.textContent = 'Remove';
+    delBtn.addEventListener('click', ()=>{
+      account.gyms = account.gyms.filter(x=>x.id !== g.id);
+      saveAccount();
+      renderGymsList();
+      renderGymChips();
+    });
+
+    row.appendChild(name);
+    row.appendChild(count);
+    row.appendChild(delBtn);
+    list.appendChild(row);
+  });
+}
+
+/* ---------- PROFILE & MAINTENANCE CALORIES ---------- */
+const ACTIVITY_LEVELS = [
+  {id:'sedentary', label:'Sedentary', desc:'little to no exercise', mult:1.2},
+  {id:'light', label:'Lightly active', desc:'light exercise 1–3 days/week', mult:1.375},
+  {id:'moderate', label:'Moderately active', desc:'moderate exercise 3–5 days/week', mult:1.55},
+  {id:'very', label:'Very active', desc:'hard exercise 6–7 days/week', mult:1.725},
+  {id:'extra', label:'Extra active', desc:'very hard exercise or physical job', mult:1.9},
+];
+// Once a profile is saved, pre-select a sensible default focus on Step 2 (still changeable).
+const DEFAULT_GOAL_BY_ACTIVITY = { sedentary:'moving', light:'moving', moderate:'full', very:'full', extra:'full' };
+
+const activitySelect = document.getElementById('activityLevel');
+ACTIVITY_LEVELS.forEach(a=>{
+  const opt = document.createElement('option');
+  opt.value = a.id;
+  opt.textContent = `${a.label} — ${a.desc}`;
+  activitySelect.appendChild(opt);
+});
+
+function calculateMaintenanceCalories({age, sex, heightCm, weightKg, activityLevel}){
+  // Mifflin-St Jeor equation for BMR, scaled by activity level to estimate maintenance calories (TDEE).
+  const bmrBase = 10*weightKg + 6.25*heightCm - 5*age;
+  const bmr = sex === 'male' ? bmrBase + 5 : sex === 'female' ? bmrBase - 161 : bmrBase - 78; // -78 ≈ average of the male/female offsets
+  const mult = (ACTIVITY_LEVELS.find(a=>a.id===activityLevel) || ACTIVITY_LEVELS[2]).mult;
+  return Math.round(bmr * mult);
+}
+
+function fillProfileForm(){
+  if(!account.profile) return;
+  const p = account.profile;
+  document.getElementById('profAge').value = p.age;
+  document.getElementById('profSex').value = p.sex;
+  document.getElementById('profHeightFt').value = p.heightFt;
+  document.getElementById('profHeightIn').value = p.heightIn;
+  document.getElementById('profWeight').value = p.weightLb;
+  document.getElementById('activityLevel').value = p.activityLevel;
+}
+
+function renderProfileResult(){
+  const box = document.getElementById('calorieResult');
+  box.innerHTML = '';
+  if(!account.profile || !account.profile.maintenanceCalories){ box.style.display = 'none'; return; }
+  const strong = document.createElement('strong');
+  strong.textContent = `${account.profile.maintenanceCalories.toLocaleString()} calories/day`;
+  const span = document.createElement('span');
+  span.textContent = 'estimated to maintain your current weight';
+  box.appendChild(strong);
+  box.appendChild(span);
+  box.style.display = 'block';
+}
+
+document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+  const errorEl = document.getElementById('profileError');
+  const age = parseInt(document.getElementById('profAge').value, 10);
+  const sex = document.getElementById('profSex').value;
+  const heightFt = parseInt(document.getElementById('profHeightFt').value, 10);
+  const heightIn = parseInt(document.getElementById('profHeightIn').value, 10) || 0;
+  const weightLb = parseFloat(document.getElementById('profWeight').value);
+  const activityLevel = document.getElementById('activityLevel').value;
+
+  if(!age || !heightFt || !weightLb || !activityLevel){
+    errorEl.textContent = 'Fill in age, height, weight, and activity level.';
+    errorEl.style.display = 'block';
+    return;
+  }
+  errorEl.style.display = 'none';
+
+  const heightCm = ((heightFt*12) + heightIn) * 2.54;
+  const weightKg = weightLb * 0.453592;
+  const maintenanceCalories = calculateMaintenanceCalories({age, sex, heightCm, weightKg, activityLevel});
+
+  account.profile = { age, sex, heightFt, heightIn, weightLb, activityLevel, maintenanceCalories };
+  saveAccount();
+  renderProfileResult();
+  applyDefaultGoal();
+});
+
+/* ---------- PROFILE MODAL open/close ---------- */
+const profileModal = document.getElementById('profileModal');
+document.getElementById('profileBtn').addEventListener('click', ()=>{
+  fillProfileForm();
+  renderProfileResult();
+  renderGymsList();
+  renderHistoryList();
+  profileModal.style.display = 'flex';
+});
+document.getElementById('closeProfileBtn').addEventListener('click', ()=>{ profileModal.style.display = 'none'; });
+profileModal.addEventListener('click', (e)=>{ if(e.target === profileModal) profileModal.style.display = 'none'; });
 
 /* ---------- STEP 2: build goal cards ---------- */
 const goalList = document.getElementById('goalList');
+const goalCardEls = {};
 GOALS.forEach(g=>{
   const card = document.createElement('div');
   card.className = 'goal-card';
@@ -646,8 +1030,54 @@ GOALS.forEach(g=>{
     state.goal = g.id;
     document.getElementById('toStep3').disabled = false;
   });
+  goalCardEls[g.id] = card;
   goalList.appendChild(card);
 });
+
+function applyDefaultGoal(){
+  if(state.goal || !account.profile) return; // never override an active choice
+  const defaultId = DEFAULT_GOAL_BY_ACTIVITY[account.profile.activityLevel];
+  const card = goalCardEls[defaultId];
+  if(card) card.click();
+}
+
+/* ---------- WORKOUT HISTORY ---------- */
+function logHistory(){
+  const goalMeta = GOALS.find(g=>g.id===state.goal);
+  account.history.unshift({
+    date: new Date().toISOString(),
+    goalId: state.goal,
+    goalTitle: goalMeta ? goalMeta.title : state.goal,
+    exerciseNames: state.workout.map(ex=>ex.name)
+  });
+  account.history = account.history.slice(0, 20); // keep it bounded
+  saveAccount();
+  renderHistoryList();
+}
+
+function renderHistoryList(){
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+  if(account.history.length === 0){
+    const p = document.createElement('p');
+    p.className = 'empty-note';
+    p.textContent = 'No completed workouts yet.';
+    list.appendChild(p);
+    return;
+  }
+  account.history.slice(0, 5).forEach(h=>{
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    const dateStr = new Date(h.date).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+    const strong = document.createElement('strong');
+    strong.textContent = `${dateStr} · ${h.goalTitle}`;
+    const span = document.createElement('span');
+    span.textContent = `${h.exerciseNames.length} exercises`;
+    item.appendChild(strong);
+    item.appendChild(span);
+    list.appendChild(item);
+  });
+}
 
 /* ---------- NAVIGATION ---------- */
 function setStep(n){
@@ -662,18 +1092,18 @@ function setStep(n){
   });
   document.getElementById('trailFill').style.width = n===1 ? '0%' : n===2 ? '50%' : '100%';
 }
-document.getElementById('toStep2').addEventListener('click', ()=>setStep(2));
+document.getElementById('toStep2').addEventListener('click', ()=>{ setStep(2); applyDefaultGoal(); });
 document.getElementById('backTo1').addEventListener('click', ()=>setStep(1));
 document.getElementById('toStep3').addEventListener('click', ()=>{ buildWorkout(); renderWorkout(); setStep(3); });
 document.getElementById('swapBtn').addEventListener('click', ()=>{ buildWorkout(true); renderWorkout(); });
 document.getElementById('resetBtn').addEventListener('click', ()=>{
-  state = {equipment:new Set(), goal:null, workout:[], doneIds:new Set(), usedIdsHistory:new Set()};
+  state = {equipment:new Set(), goal:null, workout:[], doneIds:new Set(), usedIdsHistory:new Set(), historyLogged:false};
   document.querySelectorAll('.tile').forEach(t=>t.classList.remove('on'));
   document.querySelectorAll('.goal-card').forEach(c=>c.classList.remove('on'));
   document.getElementById('toStep2').disabled = true;
   document.getElementById('toStep3').disabled = true;
   document.getElementById('saveGymBtn').style.display = 'none';
-  showMyGymBanner();
+  renderGymChips();
   setStep(1);
 });
 
@@ -720,6 +1150,7 @@ function buildWorkout(swap=false){
 
   state.workout = chosen;
   state.doneIds = new Set();
+  state.historyLogged = false;
 }
 
 function renderWorkout(){
@@ -755,6 +1186,10 @@ function renderWorkout(){
       if(on) state.doneIds.add(ex.id); else state.doneIds.delete(ex.id);
       if(state.doneIds.size === state.workout.length){
         document.getElementById('celebrate').classList.add('show');
+        if(!state.historyLogged){
+          logHistory();
+          state.historyLogged = true;
+        }
       } else {
         document.getElementById('celebrate').classList.remove('show');
       }
