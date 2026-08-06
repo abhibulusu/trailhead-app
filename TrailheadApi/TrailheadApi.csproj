@@ -7,4 +7,9 @@
     <UserSecretsId>12c82d53-2a64-4e1f-b5bf-093883449607</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.0" />
+  </ItemGroup>
+
 </Project>

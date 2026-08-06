@@ -339,6 +339,46 @@
   .scan-result.warn{background:var(--accent-soft);border:1.5px solid var(--accent);color:var(--ink);}
   .scan-result.err{background:#FBEAEA;border:1.5px solid #D9534F;color:#8A2F2A;}
 
+  /* AI scan reveal — scanning dots -> confidence meter -> flip-in reveal card */
+  .scan-reveal{display:none;margin-bottom:14px;padding:16px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);}
+  .scan-reveal.show{display:block;}
+  .reveal-label{text-align:center;font-size:13px;font-weight:700;color:var(--ink-soft);margin-bottom:10px;}
+  .reveal-dots{display:flex;justify-content:center;gap:6px;padding:4px 0 2px;}
+  .reveal-dots span{width:8px;height:8px;border-radius:50%;background:var(--primary);opacity:.3;animation:revealDot 1s infinite ease-in-out;}
+  .reveal-dots span:nth-child(2){animation-delay:.15s;}
+  .reveal-dots span:nth-child(3){animation-delay:.3s;}
+  @keyframes revealDot{0%,80%,100%{opacity:.3;transform:scale(.85);}40%{opacity:1;transform:scale(1);}}
+  .reveal-meter-track{height:8px;border-radius:6px;background:var(--bg);overflow:hidden;}
+  .reveal-meter-fill{height:100%;width:0%;border-radius:6px;transition:width .6s ease;background:var(--ink-soft);}
+  .reveal-meter-fill.ok{background:var(--primary);}
+  .reveal-meter-fill.warn{background:var(--accent);}
+  .reveal-meter-fill.err{background:#D9534F;}
+  .reveal-card{display:flex;flex-direction:column;gap:6px;animation:revealIn .3s ease;}
+  @keyframes revealIn{from{opacity:0;transform:scale(.97);}to{opacity:1;transform:scale(1);}}
+  .reveal-card strong{font-family:'Fraunces',serif;font-weight:600;font-size:16px;}
+  .reveal-chip{display:inline-block;align-self:flex-start;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;padding:3px 10px;border-radius:20px;}
+  .reveal-chip.ok{background:var(--primary-soft);color:var(--primary-dark);}
+  .reveal-chip.warn{background:var(--accent-soft);color:#8a5a12;}
+  .reveal-chip.err{background:#FBEAEA;color:#8A2F2A;}
+  .reveal-note{font-size:13.5px;color:var(--ink-soft);margin:0;line-height:1.45;}
+  .reveal-actions{display:flex;gap:10px;margin-top:6px;}
+  .reveal-actions .btn-primary{flex:1;}
+  @media (prefers-reduced-motion: reduce){
+    .reveal-dots span{animation:none;opacity:1;}
+    .reveal-meter-fill{transition:none;}
+    .reveal-card{animation:none;}
+  }
+
+  /* toast (brief confirmation after adding a scanned item) */
+  .toast{
+    position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));
+    transform:translate(-50%,12px);background:var(--ink);color:#fff;
+    padding:10px 18px;border-radius:20px;font-size:13.5px;font-weight:700;
+    opacity:0;pointer-events:none;transition:all .25s ease;z-index:200;
+    max-width:90%;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
   /* saved gyms — chip picker on step 1 */
   .gym-chip-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
   .gym-chip-label{font-size:12.5px;font-weight:700;color:var(--ink-soft);}
@@ -424,6 +464,7 @@
       <span id="accountName"></span>
       <button id="signOutBtn" type="button">Sign out</button>
     </div>
+    <button class="profile-btn" id="signInBtn" type="button">Sign in to sync</button>
     <button class="profile-btn" id="profileBtn" type="button">⚙ Profile & Stats</button>
   </div>
 
@@ -447,6 +488,7 @@
       <input type="file" accept="image/*" capture="environment" id="scanInput" style="display:none">
     </div>
     <div class="scan-result" id="scanResult"></div>
+    <div class="scan-reveal" id="scanReveal"></div>
     <div class="grid" id="equipGrid"></div>
     <div class="actions">
       <button class="btn-ghost" id="saveGymBtn" style="display:none">💾 Save this floor as a gym</button>
@@ -537,6 +579,35 @@
 
     <div class="modal-section-title">Recent Workouts</div>
     <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- SIGN IN / REGISTER MODAL (Trailhead account — syncs gyms & scanned equipment to the server) -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal-panel">
+    <button class="modal-close" id="closeAuthBtn" type="button" aria-label="Close">✕</button>
+    <h2 id="authTitle">Sign in</h2>
+    <p class="sub" id="authSub" style="margin:0 0 16px;">Sync your gyms and scanned equipment across devices.</p>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="authPassword">Password</label>
+        <input type="password" id="authPassword" autocomplete="current-password" placeholder="At least 8 characters">
+      </div>
+    </div>
+
+    <p class="field-error" id="authError"></p>
+
+    <div class="actions" style="margin-top:6px;">
+      <button class="btn-ghost" id="authToggleBtn" type="button">Need an account? Register</button>
+      <button class="btn-primary" id="authSubmitBtn" type="button">Sign in</button>
+    </div>
   </div>
 </div>
 
@@ -643,17 +714,21 @@ scanInput.addEventListener('change', async ()=>{
   scanBtn.disabled = true;
   scanBtnLabel.textContent = 'Scanning…';
   showScanResult(null);
+  showScanningStage();
 
   try{
     const formData = new FormData();
     formData.append('photo', file);
-    const res = await fetch(`${API_BASE}/api/identify-equipment`, { method: 'POST', body: formData });
+    const token = localStore.get('trailhead-jwt');
+    const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+    const res = await fetch(`${API_BASE}/api/identify-equipment`, { method: 'POST', body: formData, headers });
     if(!res.ok){
       const body = await res.json().catch(()=>({}));
       throw new Error(body.error || body.detail || `Server responded ${res.status}`);
     }
-    handleScanResult(await res.json());
+    runScanReveal(await res.json());
   } catch(err){
+    hideScanReveal();
     showScanResult({
       tone: 'err',
       title: "Couldn't reach the scanner",
@@ -666,24 +741,6 @@ scanInput.addEventListener('change', async ()=>{
   }
 });
 
-function handleScanResult(data){
-  const known = EQUIPMENT.find(e => e.id === data.equipmentId);
-  if(known && data.confidence !== 'low'){
-    setTileState(data.equipmentId, true);
-    showScanResult({
-      tone: 'ok',
-      title: data.brand ? `${data.brand} ${data.machineName}` : data.machineName,
-      body: `Added "${known.label}" to your floor. ${data.note || ''}`
-    });
-  } else {
-    showScanResult({
-      tone: 'warn',
-      title: (data.equipmentId !== 'unknown' && data.machineName) ? data.machineName : "Couldn't quite place that one",
-      body: data.note || 'Tap it manually below if you know what it is.'
-    });
-  }
-}
-
 function showScanResult(info){
   scanResult.innerHTML = '';
   if(!info){ scanResult.style.display = 'none'; scanResult.className = 'scan-result'; return; }
@@ -693,6 +750,147 @@ function showScanResult(info){
   scanResult.appendChild(strong);
   scanResult.appendChild(document.createTextNode(info.body));
   scanResult.style.display = 'block';
+}
+
+/* ---------- AI SCAN REVEAL: scanning dots -> confidence meter -> flip-in reveal card ---------- */
+const scanReveal = document.getElementById('scanReveal');
+const CONFIDENCE_TONE = { high: 'ok', medium: 'warn', low: 'err' };
+const CONFIDENCE_PCT = { high: 92, medium: 60, low: 28 };
+
+function showScanningStage(){
+  scanReveal.className = 'scan-reveal show';
+  scanReveal.innerHTML = '';
+  const label = document.createElement('div');
+  label.className = 'reveal-label';
+  label.textContent = 'Identifying equipment…';
+  const dots = document.createElement('div');
+  dots.className = 'reveal-dots';
+  dots.innerHTML = '<span></span><span></span><span></span>';
+  scanReveal.appendChild(label);
+  scanReveal.appendChild(dots);
+}
+
+function hideScanReveal(){
+  scanReveal.className = 'scan-reveal';
+  scanReveal.innerHTML = '';
+}
+
+function runScanReveal(data){
+  const tone = CONFIDENCE_TONE[data.confidence] || 'warn';
+  const pct = CONFIDENCE_PCT[data.confidence] ?? 50;
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function showCard(){
+    scanReveal.className = 'scan-reveal show';
+    scanReveal.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'reveal-card';
+
+    const title = document.createElement('strong');
+    title.textContent = data.brand ? `${data.brand} ${data.machineName}` : data.machineName; // vision output — text only, never HTML
+
+    const chip = document.createElement('span');
+    chip.className = `reveal-chip ${tone}`;
+    const confidenceLabel = data.confidence ? data.confidence.charAt(0).toUpperCase() + data.confidence.slice(1) : 'Unknown';
+    chip.textContent = `${confidenceLabel} confidence`;
+
+    const note = document.createElement('p');
+    note.className = 'reveal-note';
+    note.textContent = data.note || '';
+
+    const actions = document.createElement('div');
+    actions.className = 'reveal-actions';
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn-primary';
+    addBtn.textContent = 'Add to workout';
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'btn-ghost';
+    dismissBtn.textContent = 'Dismiss';
+    addBtn.addEventListener('click', ()=> confirmAddScan(data));
+    dismissBtn.addEventListener('click', hideScanReveal);
+    actions.appendChild(addBtn);
+    actions.appendChild(dismissBtn);
+
+    card.appendChild(title);
+    card.appendChild(chip);
+    if(data.note) card.appendChild(note);
+    card.appendChild(actions);
+    scanReveal.appendChild(card);
+    addBtn.focus();
+  }
+
+  if(prefersReducedMotion){ showCard(); return; }
+
+  scanReveal.className = 'scan-reveal show';
+  scanReveal.innerHTML = '';
+  const label = document.createElement('div');
+  label.className = 'reveal-label';
+  label.textContent = 'Reading confidence…';
+  const track = document.createElement('div');
+  track.className = 'reveal-meter-track';
+  const fill = document.createElement('div');
+  fill.className = 'reveal-meter-fill';
+  track.appendChild(fill);
+  scanReveal.appendChild(label);
+  scanReveal.appendChild(track);
+
+  requestAnimationFrame(()=>{
+    fill.className = `reveal-meter-fill ${tone}`;
+    fill.style.width = pct + '%';
+  });
+  setTimeout(showCard, 650);
+}
+
+let scanWorkoutId = null; // lazily-created server workout that scan-confirmed items get appended to for this session
+
+async function confirmAddScan(data){
+  const known = EQUIPMENT.find(e => e.id === data.equipmentId);
+  if(known) setTileState(data.equipmentId, true);
+  hideScanReveal();
+
+  if(!account.auth){
+    showToast(known ? `Added "${known.label}" to your floor. Sign in to sync across devices.` : 'Added to your floor. Sign in to sync across devices.');
+    return;
+  }
+
+  const item = {
+    equipmentId: data.equipmentId,
+    source: 'scan',
+    machineName: data.machineName,
+    brand: data.brand,
+    confidence: data.confidence
+  };
+  try{
+    const body = scanWorkoutId ? { workoutId: scanWorkoutId, item } : { name: 'Scanned equipment', item };
+    const res = await fetch(`${API_BASE}/api/me/workouts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok) throw new Error(`Server responded ${res.status}`);
+    const workout = await res.json();
+    scanWorkoutId = workout.id;
+    showToast('Added to workout');
+  } catch(err){
+    console.error('Workout sync failed:', err);
+    showToast('Added to your floor — sync to your account failed.');
+  }
+}
+
+function showToast(message){
+  let toast = document.getElementById('trailheadToast');
+  if(!toast){
+    toast = document.createElement('div');
+    toast.id = 'trailheadToast';
+    toast.className = 'toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(()=> toast.classList.remove('show'), 2600);
 }
 
 /* ---------- LOCAL STORAGE (with in-memory fallback) ---------- */
@@ -712,15 +910,15 @@ const localStore = {
   }
 };
 
-/* ---------- ACCOUNT (google identity, profile, saved gyms, workout history) ---------- */
-// Everything here lives only in this browser (localStorage) — there is no backend account
-// system. Signing in with Google just personalizes the greeting; it doesn't sync data
-// across devices. See TrailheadApi/README.md if you want to change that later.
+/* ---------- ACCOUNT (google identity, Trailhead account, profile, saved gyms, workout history) ---------- */
+// `google` is cosmetic only (personalizes the greeting). `auth` is the real server-backed
+// Trailhead account (email/password + JWT) — when present, gyms and scanned equipment sync
+// to TrailheadApi and persist across devices. See TrailheadApi/README.md for server setup.
 function loadAccount(){
   const raw = localStore.get('trailhead-account');
   let account = null;
   try { account = raw ? JSON.parse(raw) : null; } catch(e){ account = null; }
-  if(!account) account = { google: null, profile: null, gyms: [], history: [] };
+  if(!account) account = { google: null, auth: null, profile: null, gyms: [], history: [] };
   account.gyms = account.gyms || [];
   account.history = account.history || [];
 
@@ -782,7 +980,13 @@ function initGoogleSignIn(){
 }
 
 function signOut(){
-  account.google = null;
+  if(account.auth){
+    account.auth = null;
+    localStore.remove('trailhead-jwt');
+    scanWorkoutId = null;
+  } else {
+    account.google = null;
+  }
   saveAccount();
   renderAccountBar();
 }
@@ -792,15 +996,25 @@ function renderAccountBar(){
   const signedInEl = document.getElementById('accountSignedIn');
   const gsiEl = document.getElementById('gsiButton');
   const avatarImg = document.getElementById('accountAvatar');
-  if(account.google){
+  const signInBtn = document.getElementById('signInBtn');
+  if(account.auth){
+    // Real Trailhead account (server-synced) takes priority over the cosmetic Google greeting.
+    avatarImg.style.display = 'none';
+    document.getElementById('accountName').textContent = 'Hi, ' + account.auth.email;
+    signedInEl.style.display = 'flex';
+    gsiEl.style.display = 'none';
+    signInBtn.style.display = 'none';
+  } else if(account.google){
     if(account.google.picture){ avatarImg.src = account.google.picture; avatarImg.style.display = 'inline-block'; }
     else { avatarImg.style.display = 'none'; }
     document.getElementById('accountName').textContent = 'Hi, ' + ((account.google.name || '').split(' ')[0] || 'there');
     signedInEl.style.display = 'flex';
     gsiEl.style.display = 'none';
+    signInBtn.style.display = 'inline-flex';
   } else {
     signedInEl.style.display = 'none';
     gsiEl.style.display = 'block';
+    signInBtn.style.display = 'inline-flex';
   }
 }
 renderAccountBar();
@@ -813,6 +1027,121 @@ window.addEventListener('load', ()=>{
     if(window.google && window.google.accounts){ clearInterval(t); initGoogleSignIn(); }
     else if(tries > 20){ clearInterval(t); } // ~4s — give up quietly (offline, blocked script, etc.)
   }, 200);
+});
+
+/* ---------- TRAILHEAD ACCOUNT (email/password + JWT, server-synced) ---------- */
+function authHeaders(){
+  const token = localStore.get('trailhead-jwt');
+  return token ? { 'Authorization': 'Bearer ' + token } : {};
+}
+
+// Pulls this account's gyms down from the server. On a first-ever sign-in where the server has
+// no gyms yet but this browser does, upload the local ones once so pre-existing local data
+// isn't stranded — after that, the server is the source of truth.
+async function syncFromServer(){
+  try{
+    let res = await fetch(`${API_BASE}/api/me/gyms`, { headers: authHeaders() });
+    if(!res.ok) return;
+    let serverGyms = await res.json();
+
+    if(serverGyms.length === 0 && account.gyms.length > 0){
+      for(const g of account.gyms){
+        await fetch(`${API_BASE}/api/me/gyms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify({ name: g.name, equipment: g.equipment })
+        }).catch(()=>{});
+      }
+      res = await fetch(`${API_BASE}/api/me/gyms`, { headers: authHeaders() });
+      if(res.ok) serverGyms = await res.json();
+    }
+
+    account.gyms = serverGyms.map(g => ({ id: g.id, name: g.name, equipment: g.equipment }));
+    saveAccount();
+    renderGymChips();
+    renderGymsList();
+  } catch(err){ console.error('Gym sync failed:', err); }
+}
+
+// Restores a signed-in session on page load by re-validating the stored JWT against the server.
+async function initServerAuth(){
+  const token = localStore.get('trailhead-jwt');
+  if(!token) return;
+  try{
+    const res = await fetch(`${API_BASE}/api/me`, { headers: { Authorization: 'Bearer ' + token } });
+    if(!res.ok){ localStore.remove('trailhead-jwt'); account.auth = null; saveAccount(); return; }
+    const me = await res.json();
+    account.auth = { userId: me.id, email: me.email };
+    saveAccount();
+    renderAccountBar();
+    await syncFromServer();
+  } catch(err){ console.error('Session check failed:', err); }
+}
+initServerAuth();
+
+const authModal = document.getElementById('authModal');
+let authMode = 'login';
+
+function updateAuthModalMode(){
+  const isLogin = authMode === 'login';
+  document.getElementById('authTitle').textContent = isLogin ? 'Sign in' : 'Create account';
+  document.getElementById('authSubmitBtn').textContent = isLogin ? 'Sign in' : 'Create account';
+  document.getElementById('authToggleBtn').textContent = isLogin ? 'Need an account? Register' : 'Already have an account? Sign in';
+}
+
+document.getElementById('signInBtn').addEventListener('click', ()=>{
+  authMode = 'login';
+  updateAuthModalMode();
+  document.getElementById('authEmail').value = '';
+  document.getElementById('authPassword').value = '';
+  document.getElementById('authError').style.display = 'none';
+  authModal.style.display = 'flex';
+});
+document.getElementById('closeAuthBtn').addEventListener('click', ()=>{ authModal.style.display = 'none'; });
+authModal.addEventListener('click', (e)=>{ if(e.target === authModal) authModal.style.display = 'none'; });
+document.getElementById('authToggleBtn').addEventListener('click', ()=>{
+  authMode = authMode === 'login' ? 'register' : 'login';
+  updateAuthModalMode();
+});
+
+document.getElementById('authSubmitBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const errorEl = document.getElementById('authError');
+  errorEl.style.display = 'none';
+  if(!email || !password){
+    errorEl.textContent = 'Enter an email and password.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('authSubmitBtn');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Please wait…';
+  try{
+    const path = authMode === 'login' ? '/api/login' : '/api/register';
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const body = await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(body.error || `Server responded ${res.status}`);
+
+    localStore.set('trailhead-jwt', body.token);
+    account.auth = { userId: body.user.id, email: body.user.email };
+    saveAccount();
+    renderAccountBar();
+    authModal.style.display = 'none';
+    await syncFromServer();
+  } catch(err){
+    errorEl.textContent = err.message || 'Something went wrong. Check that the Trailhead API is running.';
+    errorEl.style.display = 'block';
+  } finally{
+    btn.disabled = false;
+    btn.textContent = original;
+  }
 });
 
 /* ---------- STATE ---------- */
@@ -875,10 +1204,24 @@ function renderGymChips(){
 }
 renderGymChips();
 
-document.getElementById('saveGymBtn').addEventListener('click', ()=>{
+document.getElementById('saveGymBtn').addEventListener('click', async ()=>{
   const name = window.prompt('Name this gym (e.g. "LA Fitness — Main St")', '');
   if(!name || !name.trim()) return;
-  account.gyms.push({ id: 'gym-' + Date.now(), name: name.trim(), equipment: Array.from(state.equipment) });
+  const equipment = Array.from(state.equipment);
+  let gym = { id: 'gym-' + Date.now(), name: name.trim(), equipment };
+
+  if(account.auth){
+    try{
+      const res = await fetch(`${API_BASE}/api/me/gyms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ name: gym.name, equipment })
+      });
+      if(res.ok) gym = await res.json();
+    } catch(err){ console.error('Gym save to server failed:', err); }
+  }
+
+  account.gyms.push(gym);
   saveAccount();
   renderGymChips();
   renderGymsList();
@@ -1098,6 +1441,7 @@ document.getElementById('toStep3').addEventListener('click', ()=>{ buildWorkout(
 document.getElementById('swapBtn').addEventListener('click', ()=>{ buildWorkout(true); renderWorkout(); });
 document.getElementById('resetBtn').addEventListener('click', ()=>{
   state = {equipment:new Set(), goal:null, workout:[], doneIds:new Set(), usedIdsHistory:new Set(), historyLogged:false};
+  scanWorkoutId = null; // start a fresh scan-session workout on the server next time something's confirmed
   document.querySelectorAll('.tile').forEach(t=>t.classList.remove('on'));
   document.querySelectorAll('.goal-card').forEach(c=>c.classList.remove('on'));
   document.getElementById('toStep2').disabled = true;
