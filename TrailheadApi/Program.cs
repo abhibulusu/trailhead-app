@@ -102,10 +102,20 @@ app.MapPost("/api/identify-equipment", async (HttpRequest request, GeminiVisionS
         var result = await vision.IdentifyAsync(stream.ToArray(), mediaType, ct);
         return Results.Ok(result);
     }
-    catch (InvalidOperationException ex)
+    // Catches everything the vision call can throw (timeouts, rate limits, malformed/safety-filtered
+    // responses missing the expected shape) — not just the narrow case GeminiVisionService itself
+    // recognizes. Without this, those failures escaped as unhandled exceptions with no exception
+    // middleware configured, which skips CORS header attachment and makes the browser report a
+    // perfectly-running API as an opaque network failure indistinguishable from "server is down".
+    // Excludes the case where the caller's own request was cancelled (browser navigated away) —
+    // nothing to respond to there.
+    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
     {
         logger.LogError(ex, "Equipment identification failed");
-        return Results.Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway);
+        var message = ex is InvalidOperationException
+            ? ex.Message
+            : "The vision provider didn't return a usable response. Try again, or add the equipment manually.";
+        return Results.Problem(message, statusCode: StatusCodes.Status502BadGateway);
     }
 });
 

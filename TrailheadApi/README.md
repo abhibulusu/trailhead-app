@@ -47,3 +47,23 @@ Response body:
 ## CORS
 
 With no `AllowedOrigins` configured, the API allows any origin — fine for local development where the frontend may be opened as a `file://` page. Before deploying publicly, set `AllowedOrigins` in `appsettings.json` (or an environment-specific override) to the real origin(s) serving `trailhead-fitness.html`.
+
+## Staging deploy (Render)
+
+Before pointing a real production frontend at a real production backend, it's worth running TrailheadApi somewhere public first — a staging deploy lets you test over real HTTPS/latency (and from an actual phone) instead of just `localhost`. This repo includes a `render.yaml` blueprint and a `Dockerfile` for exactly that; Render doesn't have a native .NET buildpack, so the Docker route is the standard way to run an ASP.NET Core app there.
+
+1. Push this repo to GitHub (already done) and create a free account at [render.com](https://render.com).
+2. In the Render dashboard: **New → Blueprint**, connect this GitHub repo. Render will detect `render.yaml` at the repo root automatically.
+3. It'll ask you to fill in the env vars marked `sync: false` in `render.yaml`:
+   - `Gemini__ApiKey` — same value as your local `dotnet user-secrets list` output for `Gemini:ApiKey`.
+   - `Jwt__Secret` — can reuse your local one, or generate a fresh one just for staging (either is fine; it just needs to be a stable random string).
+   - `AllowedOrigins__0` — leave this **blank for now** while testing from a local `file://` page (an unset value falls back to allow-any-origin, same as local dev). Only set it once you know the exact origin of the frontend you're testing from.
+4. Deploy. Render gives you a URL like `https://trailhead-api-staging.onrender.com`.
+5. Point the frontend at it: temporarily change `API_BASE` near the top of `trailhead-fitness.html`'s `<script>` block to that URL, then open the file (locally, or on your phone — see below).
+
+**Free-tier quirks worth knowing before you assume something's broken:**
+- The service spins down after ~15 minutes idle. The first request after that can take 30–50 seconds while it cold-starts — not a bug, just Render waking up.
+- The filesystem is ephemeral — `App_Data/users.json` resets on every redeploy (and possibly on cold start/restart too). Fine for testing the flow; don't treat staging data as durable. Real production hosting should use a persistent disk or a real database instead of the file-backed `UserStore`.
+- Once you're happy and move to real production hosting, tighten `AllowedOrigins__0` (or the equivalent) to the actual frontend origin — leaving it open to any origin is a staging-only convenience.
+
+To test from your phone against this same staging URL: no LAN/IP setup needed since it's already a public HTTPS URL — just open `trailhead-fitness.html` (with `API_BASE` pointed at it) from anywhere, including directly on the phone if it's hosted somewhere the phone can reach (e.g. a GitHub Pages preview), or transfer the edited file to the phone.
