@@ -1,3 +1,6 @@
 # .NET build output (TrailheadApi)
 TrailheadApi/bin/
 TrailheadApi/obj/
+
+# User accounts/gyms/workouts (MVP file-backed store) — never commit real user data
+TrailheadApi/App_Data/

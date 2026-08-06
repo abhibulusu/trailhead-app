@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using TrailheadApi;
 
 const long MaxPhotoBytes = 8 * 1024 * 1024; // 8 MB
@@ -31,9 +35,45 @@ builder.Services.AddCors(options =>
     });
 });
 
+// JWT signing key — set via `dotnet user-secrets set "Jwt:Secret" "<value>"` locally, or the
+// JWT__SECRET environment variable in production, so it survives restarts and is shared across
+// instances. Falling back to a random key keeps the API usable out of the box for local testing,
+// but every issued token stops validating the moment the process restarts.
+var jwtSecret = builder.Configuration["Jwt:Secret"];
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    jwtSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    Console.WriteLine("WARNING: Jwt:Secret is not configured — using a temporary signing key for this run. " +
+        "Existing tokens will stop working on restart. Set it via `dotnet user-secrets set Jwt:Secret <value>`.");
+}
+var jwtKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
+
+builder.Services.AddSingleton(new TokenService(jwtKey));
+builder.Services.AddSingleton<UserStore>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = jwtKey,
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(2)
+        };
+    });
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 app.UseCors("Trailhead");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAuthEndpoints();
+app.MapMeEndpoints();
 
 app.MapGet("/", () => "Trailhead API is running.");
 
