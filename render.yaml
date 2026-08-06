@@ -1,0 +1,19 @@
+# Render blueprint for staging TrailheadApi. Connect this repo at
+# dashboard.render.com/blueprints and Render reads this file automatically —
+# see TrailheadApi/README.md for the full walkthrough, including which values
+# to fill in for the secrets below (never commit real values here).
+services:
+  - type: web
+    name: trailhead-api-staging
+    runtime: docker
+    dockerfilePath: ./TrailheadApi/Dockerfile
+    dockerContext: ./TrailheadApi
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: Gemini__ApiKey
+        sync: false
+      - key: Jwt__Secret
+        sync: false
+      - key: AllowedOrigins__0
+        sync: false
