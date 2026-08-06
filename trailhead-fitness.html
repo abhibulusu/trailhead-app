@@ -32,7 +32,7 @@
     --accent:#E08E2B;
     --accent-soft:#FBEAD3;
     --line:#D7E2D9;
-    --shadow: 0 1px 2px rgba(22,36,28,0.04), 0 8px 24px rgba(22,36,28,0.06);
+    --shadow: 0 2px 6px rgba(22,36,28,0.05), 0 14px 34px rgba(22,36,28,0.09);
   }
   *{box-sizing:border-box;}
   body{
@@ -46,6 +46,8 @@
     -webkit-font-smoothing:antialiased;
     min-height:100vh;
   }
+  .page{display:none;}
+  .page.active{display:block;}
   .wrap{
     max-width:640px;
     margin:0 auto;
@@ -239,6 +241,7 @@
     transition:background .15s;
   }
   .btn-primary:hover{background:var(--primary-dark);}
+  .btn-primary:active:not(:disabled){transform:translateY(1px);}
   .btn-primary:disabled{background:#B9C6BE;cursor:not-allowed;}
   .btn-ghost{
     background:transparent;
@@ -390,26 +393,48 @@
   .gym-chip:hover{background:var(--accent);color:#fff;}
   .btn-primary.small{padding:9px 16px;font-size:13px;flex-shrink:0;}
 
-  /* profile modal */
-  .modal-overlay{
-    display:none;position:fixed;inset:0;background:rgba(22,36,28,0.45);
-    align-items:flex-start;justify-content:center;z-index:100;
-    padding:calc(20px + env(safe-area-inset-top)) 16px 20px;overflow-y:auto;
+  /* full-page views (sign-in, profile) — these replace the main dashboard rather than
+     overlaying it, so they read as dedicated screens instead of dismissible popups */
+  .screen{
+    position:fixed;inset:0;z-index:100;
+    background:var(--bg);
+    background-image: radial-gradient(circle at 1px 1px, rgba(47,107,79,0.08) 1px, transparent 0);
+    background-size: 22px 22px;
+    overflow-y:auto;
   }
-  .modal-panel{
-    background:var(--surface);border-radius:20px;box-shadow:var(--shadow);
-    max-width:480px;width:100%;padding:24px 20px;position:relative;
+  .screen.show,.screen.active{display:block;}
+  .screen-inner{
+    max-width:480px;margin:0 auto;
+    padding:calc(20px + env(safe-area-inset-top)) 20px calc(60px + env(safe-area-inset-bottom));
   }
-  .modal-close{
-    position:absolute;top:16px;right:16px;background:none;color:var(--ink-soft);
-    font-size:20px;line-height:1;padding:4px;
+  .screen-header{display:flex;align-items:center;margin-bottom:4px;}
+  .screen-back{
+    background:none;color:var(--ink-soft);font-weight:800;font-size:14px;
+    display:flex;align-items:center;gap:4px;padding:8px 4px 8px 0;
   }
-  .modal-close:hover{color:var(--ink);}
-  .modal-panel h2{font-family:'Fraunces',serif;font-weight:600;font-size:21px;margin:0 8px 4px 0;}
+  .screen-back:hover{color:var(--primary-dark);}
+  .screen-skip{
+    background:none;color:var(--ink-soft);font-weight:800;font-size:14px;
+    padding:8px 0 8px 4px;margin-left:auto;
+  }
+  .screen-skip:hover{color:var(--primary-dark);}
+  .screen-inner h2{font-family:'Fraunces',serif;font-weight:600;font-size:23px;margin:4px 0 6px;}
+  .screen-inner .sub{color:var(--ink-soft);font-size:14.5px;line-height:1.5;margin:0 0 20px;}
+  .screen-inner .top{margin-bottom:28px;}
+
+  /* Google Sign-In placement on the welcome/auth screen, above the email/password form */
+  .google-signin-row{display:flex;justify-content:center;margin-bottom:18px;}
+  .or-divider{
+    display:flex;align-items:center;gap:10px;margin:0 0 20px;
+    color:var(--ink-soft);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;
+  }
+  .or-divider::before, .or-divider::after{content:"";flex:1;height:1px;background:var(--line);}
   .modal-section-title{
+    display:flex;align-items:center;gap:8px;
     font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;
-    color:var(--primary-dark);margin:22px 0 10px;
+    color:var(--primary-dark);margin:26px 0 12px;
   }
+  .modal-section-title::before{content:"";width:4px;height:14px;background:var(--accent);border-radius:2px;flex-shrink:0;}
 
   .field-row{display:flex;gap:10px;margin-bottom:12px;}
   .field{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;}
@@ -418,6 +443,10 @@
     border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;
     font-family:inherit;font-size:14px;color:var(--ink);background:var(--bg);
     width:100%;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .field input:focus, .field select:focus{
+    outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);
   }
   .field-error{color:#B3261E;font-size:12.5px;margin:0 0 10px;display:none;}
 
@@ -428,10 +457,23 @@
   .calorie-result strong{display:block;font-family:'Fraunces',serif;font-size:19px;color:var(--primary-dark);}
   .calorie-result span{font-size:12.5px;color:var(--ink-soft);}
 
+  /* brief loading state shown in the calorie-result slot while "calculating" */
+  .calc-spinner{display:flex;align-items:center;justify-content:center;gap:10px;padding:3px 0;}
+  .calc-spinner .ring{
+    width:20px;height:20px;border-radius:50%;flex-shrink:0;
+    border:3px solid var(--surface);border-top-color:var(--primary-dark);
+    animation:calcSpin .7s linear infinite;
+  }
+  .calc-spinner span:last-child{font-size:13px;font-weight:700;color:var(--primary-dark);}
+  @keyframes calcSpin{to{transform:rotate(360deg);}}
+  @media (prefers-reduced-motion: reduce){ .calc-spinner .ring{animation:none;} }
+
   .gym-row{
     display:flex;align-items:center;gap:10px;
     border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+    transition:border-color .15s;
   }
+  .gym-row:hover{border-color:var(--primary);}
   .gym-row-name{flex:1;font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .gym-row-count{font-size:12px;color:var(--ink-soft);flex-shrink:0;}
   .gym-row-del{background:none;color:#B3261E;font-size:12px;font-weight:700;flex-shrink:0;}
@@ -444,10 +486,23 @@
   .history-item:last-child{border-bottom:none;}
   .history-item strong{font-weight:700;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .history-item span{color:var(--ink-soft);font-size:12px;flex-shrink:0;}
+
+  /* "My Exercises" — equipment saved from confirmed camera scans */
+  .exercise-row{
+    display:flex;align-items:center;gap:10px;
+    border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+    transition:border-color .15s;
+  }
+  .exercise-row:hover{border-color:var(--primary);}
+  .exercise-row-name{flex:1;font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .exercise-row-tag{
+    font-size:11px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;
+    color:var(--primary-dark);background:var(--primary-soft);padding:3px 9px;border-radius:20px;flex-shrink:0;
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap page active" id="workoutPage">
 
   <header class="top">
     <div class="mark">
@@ -458,7 +513,6 @@
   </header>
 
   <div class="account-bar">
-    <div id="gsiButton"></div>
     <div class="account-signed-in" id="accountSignedIn">
       <img id="accountAvatar" alt="">
       <span id="accountName"></span>
@@ -522,13 +576,21 @@
   <div class="footnote">Not affiliated with any gym chain. Just here to make the floor less intimidating.</div>
 </div>
 
-<!-- PROFILE & STATS MODAL -->
-<div class="modal-overlay" id="profileModal">
-  <div class="modal-panel">
-    <button class="modal-close" id="closeProfileBtn" type="button" aria-label="Close">✕</button>
+<!-- PROFILE & STATS SCREEN — also doubles as the profile-creation step of onboarding, shown
+     right after the welcome/sign-in screen and before Step 1 (see the onboarding gate in the
+     script below), with the gyms/exercises/history sections hidden during that first pass. -->
+<div class="screen page" id="profileScreen">
+  <div class="screen-inner">
+    <div class="screen-header">
+      <button class="screen-back" id="profileBackBtn" type="button">← Back</button>
+      <button class="screen-skip" id="profileSkipBtn" type="button" style="display:none;">Skip for now →</button>
+    </div>
     <h2>Your Profile</h2>
-    <p class="sub" style="margin:0 0 16px;">Used to estimate your maintenance calories and pick a sensible default focus. Nothing here leaves your device.</p>
+    <p class="sub">Used to estimate your maintenance calories and pick a sensible default focus. Nothing here leaves your device.</p>
 
+    <div class="calorie-result" id="calorieResult"></div>
+
+    <div class="modal-section-title">Your Details</div>
     <div class="field-row">
       <div class="field">
         <label for="profAge">Age</label>
@@ -572,22 +634,37 @@
       <button class="btn-primary" id="saveProfileBtn" type="button">Calculate & Save</button>
     </div>
 
-    <div class="calorie-result" id="calorieResult"></div>
-
-    <div class="modal-section-title">Your Gyms</div>
+    <div class="modal-section-title" id="gymsSectionTitle">Your Gyms</div>
     <div id="gymsList"></div>
 
-    <div class="modal-section-title">Recent Workouts</div>
+    <div class="modal-section-title" id="myExercisesSectionTitle">My Exercises</div>
+    <div id="myExercisesList"></div>
+
+    <div class="modal-section-title" id="historySectionTitle">Recent Workouts</div>
     <div id="historyList"></div>
   </div>
 </div>
 
-<!-- SIGN IN / REGISTER MODAL (Trailhead account — syncs gyms & scanned equipment to the server) -->
-<div class="modal-overlay" id="authModal">
-  <div class="modal-panel">
-    <button class="modal-close" id="closeAuthBtn" type="button" aria-label="Close">✕</button>
+<!-- SIGN IN / REGISTER SCREEN — also doubles as the app's welcome/entry screen on first run
+     (Trailhead account syncs gyms & scanned equipment to the server; Google Sign-In is cosmetic only) -->
+<div class="screen page" id="authScreen">
+  <div class="screen-inner">
+    <div class="screen-header">
+      <button class="screen-back" id="authBackBtn" type="button">← Back</button>
+      <button class="screen-skip" id="authSkipBtn" type="button" style="display:none;">Skip for now →</button>
+    </div>
+    <header class="top" id="authBrandHeader" style="display:none;">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20 L10 6 L13 13 L16 8 L20 20"/><circle cx="10" cy="6" r="1.4" fill="currentColor" stroke="none"/></svg>
+        Trailhead
+      </div>
+      <div class="tagline">Walk into any gym. Walk out knowing exactly what to do.</div>
+    </header>
     <h2 id="authTitle">Sign in</h2>
-    <p class="sub" id="authSub" style="margin:0 0 16px;">Sync your gyms and scanned equipment across devices.</p>
+    <p class="sub" id="authSub">Sync your gyms and scanned equipment across devices.</p>
+
+    <div class="google-signin-row" id="gsiButton"></div>
+    <div class="or-divider"><span>or</span></div>
 
     <div class="field-row">
       <div class="field">
@@ -639,6 +716,76 @@ const ICONS = {
 };
 function svg(name, extra=""){
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${ICONS[name]}</svg>`;
+}
+
+/* ---------- SCREENS (full-page sign-in & profile views) ---------- */
+// These replace the main dashboard rather than overlaying it — a dedicated page you navigate
+// to and back from, not a dismissible popup.
+function showScreen(id){
+  document.querySelectorAll('.page').forEach(page => {
+    page.classList.remove('active');
+    page.classList.remove('show');
+  });
+  const target = document.getElementById(id);
+  if(target){
+    target.classList.add('active');
+    target.classList.add('show');
+  }
+  window.scrollTo(0, 0);
+}
+function hideScreens(){
+  showScreen('workoutPage');
+}
+function showAuthScreen(){
+  authMode = 'login';
+  updateAuthModalMode();
+  document.getElementById('authEmail').value = '';
+  document.getElementById('authPassword').value = '';
+  document.getElementById('authError').style.display = 'none';
+  // Still mid-onboarding (profile skippable too, so this can't just check account.profile) ->
+  // welcome-screen chrome (brand + skip, no back). Otherwise a later "Sign in to sync" visit.
+  const isOnboarding = !account.onboarded;
+  document.getElementById('authBrandHeader').style.display = isOnboarding ? 'block' : 'none';
+  document.getElementById('authBackBtn').style.display = isOnboarding ? 'none' : 'flex';
+  document.getElementById('authSkipBtn').style.display = isOnboarding ? 'inline-flex' : 'none';
+  showScreen('authScreen');
+  // Re-render: if this screen was hidden the first time initGoogleSignIn() ran (e.g. a returning
+  // onboarded user opening this later via "Sign in to sync"), Google measured a zero-sized
+  // container then — re-rendering now that it's actually visible fixes that.
+  initGoogleSignIn();
+}
+function showProfileSetupScreen(){
+  fillProfileForm();
+  renderProfileResult();
+  renderGymsList();
+  renderMyExercisesList();
+  renderHistoryList();
+  // Onboarding hasn't finished yet -> simplified first-run chrome (skip, no back, no
+  // gyms/exercises/history sections since they'd just be empty). Otherwise this is the
+  // "Profile & Stats" screen opened later to edit -> show everything.
+  const isOnboarding = !account.onboarded;
+  document.getElementById('profileSkipBtn').style.display = isOnboarding ? 'inline-flex' : 'none';
+  document.getElementById('profileBackBtn').style.display = isOnboarding ? 'none' : 'flex';
+  ['gymsSectionTitle','gymsList','myExercisesSectionTitle','myExercisesList','historySectionTitle','historyList'].forEach(id=>{
+    document.getElementById(id).style.display = isOnboarding ? 'none' : '';
+  });
+  showScreen('profileScreen');
+}
+function showWorkoutPicker(){
+  // Reaching the main app at all — whether by completing or skipping sign-in/profile — means
+  // onboarding is done. Persisted so returning visits skip straight here instead of replaying it.
+  account.onboarded = true;
+  saveAccount();
+  hideScreens();
+  setStep(1);
+  if(!state.goal && account.profile){ applyDefaultGoal(); }
+}
+function continueAfterAuth(){
+  if(!account.profile){
+    showProfileSetupScreen();
+  } else {
+    showWorkoutPicker();
+  }
 }
 
 /* ---------- DATA ---------- */
@@ -693,10 +840,13 @@ const EXERCISES = [
 ];
 
 /* ---------- PHOTO SCAN (equipment identification via Trailhead API) ---------- */
-// Point this at your running TrailheadApi instance (see TrailheadApi/README or Properties/launchSettings.json).
-// http://localhost:5218 matches the port a plain `dotnet run` binds by default (the "http" launch
-// profile) — no --launch-profile flag needed. Testing on a phone? See TrailheadApi/README for LAN setup.
-const API_BASE = 'http://localhost:5218';
+// Derives from whatever host served this page, so the same file works unmodified whether it's
+// opened locally (file:// -> falls back to localhost), over LAN on a phone (served from the PC's
+// LAN IP -> API_BASE follows it automatically, since TrailheadApi runs on that same PC), or a
+// real deployment (see TrailheadApi/README for staging/production hosting notes — a real deploy
+// needs the API on its own domain, not assumed to share the frontend's host).
+// 5218 matches the port a plain `dotnet run` binds by default (the "http" launch profile).
+const API_BASE = `http://${location.hostname || 'localhost'}:5218`;
 
 const scanBtn = document.getElementById('scanBtn');
 const scanBtnLabel = document.getElementById('scanBtnLabel');
@@ -716,25 +866,43 @@ scanInput.addEventListener('change', async ()=>{
   showScanResult(null);
   showScanningStage();
 
+  const formData = new FormData();
+  formData.append('photo', file);
+  const token = localStore.get('trailhead-jwt');
+  const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+
+  let res;
   try{
-    const formData = new FormData();
-    formData.append('photo', file);
-    const token = localStore.get('trailhead-jwt');
-    const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
-    const res = await fetch(`${API_BASE}/api/identify-equipment`, { method: 'POST', body: formData, headers });
-    if(!res.ok){
-      const body = await res.json().catch(()=>({}));
-      throw new Error(body.error || body.detail || `Server responded ${res.status}`);
-    }
-    runScanReveal(await res.json());
+    res = await fetch(`${API_BASE}/api/identify-equipment`, { method: 'POST', body: formData, headers });
   } catch(err){
+    // fetch() itself threw — a real network failure (nothing listening, CORS block, offline).
+    // This is the only case where "the API isn't running" is actually an accurate diagnosis.
     hideScanReveal();
     showScanResult({
       tone: 'err',
       title: "Couldn't reach the scanner",
       body: 'Add the equipment manually below, or check that the Trailhead API is running.'
     });
-    console.error('Equipment scan failed:', err);
+    console.error('Equipment scan failed (network):', err);
+    scanBtn.disabled = false;
+    scanBtnLabel.innerHTML = svg('camera') + ' Scan equipment with camera';
+    return;
+  }
+
+  try{
+    if(!res.ok){
+      // Server responded, so it's definitely running — this is an application-level failure
+      // (bad request, or the vision provider had a problem), not the API being down.
+      const body = await res.json().catch(()=>({}));
+      hideScanReveal();
+      showScanResult({
+        tone: 'err',
+        title: "Scan didn't go through",
+        body: body.error || body.detail || `Add the equipment manually below. (Server responded ${res.status}.)`
+      });
+      return;
+    }
+    runScanReveal(await res.json());
   } finally{
     scanBtn.disabled = false;
     scanBtnLabel.innerHTML = svg('camera') + ' Scan equipment with camera';
@@ -850,6 +1018,18 @@ async function confirmAddScan(data){
   if(known) setTileState(data.equipmentId, true);
   hideScanReveal();
 
+  // Save every confirmed scan into "My Exercises" regardless of sign-in state — this is a
+  // local-first log of equipment you've identified, distinct from the server-synced workout.
+  account.myExercises.unshift({
+    id: 'ex-' + Date.now(),
+    name: data.brand ? `${data.brand} ${data.machineName}` : data.machineName,
+    equipmentLabel: known ? known.label : 'Unmapped equipment',
+    addedAt: new Date().toISOString()
+  });
+  account.myExercises = account.myExercises.slice(0, 30); // keep bounded, consistent with history
+  saveAccount();
+  renderMyExercisesList();
+
   if(!account.auth){
     showToast(known ? `Added "${known.label}" to your floor. Sign in to sync across devices.` : 'Added to your floor. Sign in to sync across devices.');
     return;
@@ -918,9 +1098,15 @@ function loadAccount(){
   const raw = localStore.get('trailhead-account');
   let account = null;
   try { account = raw ? JSON.parse(raw) : null; } catch(e){ account = null; }
-  if(!account) account = { google: null, auth: null, profile: null, gyms: [], history: [] };
+  if(!account) account = { google: null, auth: null, profile: null, gyms: [], history: [], myExercises: [], onboarded: false };
   account.gyms = account.gyms || [];
   account.history = account.history || [];
+  account.myExercises = account.myExercises || [];
+  // Existing browsers with data from before onboarding existed shouldn't be forced through it —
+  // if they already have an account or profile, treat them as already onboarded.
+  if(account.onboarded === undefined){
+    account.onboarded = !!(account.auth || account.google || account.profile);
+  }
 
   // one-time migration from the old single-slot "My Gym" feature
   if(account.gyms.length === 0){
@@ -994,7 +1180,6 @@ document.getElementById('signOutBtn').addEventListener('click', signOut);
 
 function renderAccountBar(){
   const signedInEl = document.getElementById('accountSignedIn');
-  const gsiEl = document.getElementById('gsiButton');
   const avatarImg = document.getElementById('accountAvatar');
   const signInBtn = document.getElementById('signInBtn');
   if(account.auth){
@@ -1002,18 +1187,15 @@ function renderAccountBar(){
     avatarImg.style.display = 'none';
     document.getElementById('accountName').textContent = 'Hi, ' + account.auth.email;
     signedInEl.style.display = 'flex';
-    gsiEl.style.display = 'none';
     signInBtn.style.display = 'none';
   } else if(account.google){
     if(account.google.picture){ avatarImg.src = account.google.picture; avatarImg.style.display = 'inline-block'; }
     else { avatarImg.style.display = 'none'; }
     document.getElementById('accountName').textContent = 'Hi, ' + ((account.google.name || '').split(' ')[0] || 'there');
     signedInEl.style.display = 'flex';
-    gsiEl.style.display = 'none';
     signInBtn.style.display = 'inline-flex';
   } else {
     signedInEl.style.display = 'none';
-    gsiEl.style.display = 'block';
     signInBtn.style.display = 'inline-flex';
   }
 }
@@ -1075,11 +1257,15 @@ async function initServerAuth(){
     saveAccount();
     renderAccountBar();
     await syncFromServer();
+    if(account.profile){ showWorkoutPicker(); }
   } catch(err){ console.error('Session check failed:', err); }
 }
 initServerAuth();
+// NOTE: the actual "show welcome screen or go straight to the app" decision happens at the very
+// end of this script (the ONBOARDING GATE), after every function/handler below is defined — the
+// functions here reference `authMode` and others declared further down, which aren't safe to
+// touch until their declarations have actually run.
 
-const authModal = document.getElementById('authModal');
 let authMode = 'login';
 
 function updateAuthModalMode(){
@@ -1090,18 +1276,21 @@ function updateAuthModalMode(){
 }
 
 document.getElementById('signInBtn').addEventListener('click', ()=>{
-  authMode = 'login';
-  updateAuthModalMode();
-  document.getElementById('authEmail').value = '';
-  document.getElementById('authPassword').value = '';
-  document.getElementById('authError').style.display = 'none';
-  authModal.style.display = 'flex';
+  showAuthScreen();
 });
-document.getElementById('closeAuthBtn').addEventListener('click', ()=>{ authModal.style.display = 'none'; });
-authModal.addEventListener('click', (e)=>{ if(e.target === authModal) authModal.style.display = 'none'; });
+document.getElementById('authBackBtn').addEventListener('click', ()=>{
+  if(account.onboarded){
+    hideScreens();
+  } else {
+    showAuthScreen();
+  }
+});
 document.getElementById('authToggleBtn').addEventListener('click', ()=>{
   authMode = authMode === 'login' ? 'register' : 'login';
   updateAuthModalMode();
+});
+document.getElementById('authSkipBtn').addEventListener('click', ()=>{
+  continueAfterAuth();
 });
 
 document.getElementById('authSubmitBtn').addEventListener('click', async ()=>{
@@ -1133,8 +1322,8 @@ document.getElementById('authSubmitBtn').addEventListener('click', async ()=>{
     account.auth = { userId: body.user.id, email: body.user.email };
     saveAccount();
     renderAccountBar();
-    authModal.style.display = 'none';
     await syncFromServer();
+    continueAfterAuth();
   } catch(err){
     errorEl.textContent = err.message || 'Something went wrong. Check that the Trailhead API is running.';
     errorEl.style.display = 'block';
@@ -1271,6 +1460,46 @@ function renderGymsList(){
   });
 }
 
+/* ---------- MY EXERCISES: equipment saved from confirmed camera scans ---------- */
+function renderMyExercisesList(){
+  const list = document.getElementById('myExercisesList');
+  list.innerHTML = '';
+  if(account.myExercises.length === 0){
+    const p = document.createElement('p');
+    p.className = 'empty-note';
+    p.textContent = 'No scanned equipment saved yet — confirm a camera scan on Step 1 to add one here.';
+    list.appendChild(p);
+    return;
+  }
+  account.myExercises.slice(0, 20).forEach(ex=>{
+    const row = document.createElement('div');
+    row.className = 'exercise-row';
+
+    const name = document.createElement('span');
+    name.className = 'exercise-row-name';
+    name.textContent = ex.name; // scanned vision-model output — text only, never HTML
+
+    const tag = document.createElement('span');
+    tag.className = 'exercise-row-tag';
+    tag.textContent = ex.equipmentLabel;
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'gym-row-del';
+    delBtn.textContent = 'Remove';
+    delBtn.addEventListener('click', ()=>{
+      account.myExercises = account.myExercises.filter(x=>x.id !== ex.id);
+      saveAccount();
+      renderMyExercisesList();
+    });
+
+    row.appendChild(name);
+    row.appendChild(tag);
+    row.appendChild(delBtn);
+    list.appendChild(row);
+  });
+}
+
 /* ---------- PROFILE & MAINTENANCE CALORIES ---------- */
 const ACTIVITY_LEVELS = [
   {id:'sedentary', label:'Sedentary', desc:'little to no exercise', mult:1.2},
@@ -1322,7 +1551,17 @@ function renderProfileResult(){
   box.style.display = 'block';
 }
 
-document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+function showCalorieLoading(){
+  const box = document.getElementById('calorieResult');
+  box.innerHTML = '';
+  const spinner = document.createElement('div');
+  spinner.className = 'calc-spinner';
+  spinner.innerHTML = '<span class="ring"></span><span>Calculating…</span>';
+  box.appendChild(spinner);
+  box.style.display = 'block';
+}
+
+document.getElementById('saveProfileBtn').addEventListener('click', async ()=>{
   const errorEl = document.getElementById('profileError');
   const age = parseInt(document.getElementById('profAge').value, 10);
   const sex = document.getElementById('profSex').value;
@@ -1338,6 +1577,18 @@ document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
   }
   errorEl.style.display = 'none';
 
+  // Capture before saving — reaching this screen during onboarding vs. opening "Profile & Stats"
+  // later look identical by the time we're done, so this is the only point that can tell them apart.
+  const wasOnboarding = !account.onboarded;
+
+  const btn = document.getElementById('saveProfileBtn');
+  btn.disabled = true;
+  showCalorieLoading();
+  // The calculation itself is instant — this brief pause is purely so the loading state
+  // is perceptible rather than a flash, respecting users who'd rather skip the motion.
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  await new Promise(resolve => setTimeout(resolve, prefersReducedMotion ? 0 : 600));
+
   const heightCm = ((heightFt*12) + heightIn) * 2.54;
   const weightKg = weightLb * 0.453592;
   const maintenanceCalories = calculateMaintenanceCalories({age, sex, heightCm, weightKg, activityLevel});
@@ -1346,19 +1597,26 @@ document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
   saveAccount();
   renderProfileResult();
   applyDefaultGoal();
+  btn.disabled = false;
+  // Onboarding: continue straight to the camera-scan step. Editing later ("Profile & Stats"):
+  // stay put so the updated result and the gyms/exercises/history sections are still visible.
+  if(wasOnboarding) showWorkoutPicker();
 });
 
-/* ---------- PROFILE MODAL open/close ---------- */
-const profileModal = document.getElementById('profileModal');
+/* ---------- PROFILE SCREEN open/close ---------- */
 document.getElementById('profileBtn').addEventListener('click', ()=>{
-  fillProfileForm();
-  renderProfileResult();
-  renderGymsList();
-  renderHistoryList();
-  profileModal.style.display = 'flex';
+  showProfileSetupScreen();
 });
-document.getElementById('closeProfileBtn').addEventListener('click', ()=>{ profileModal.style.display = 'none'; });
-profileModal.addEventListener('click', (e)=>{ if(e.target === profileModal) profileModal.style.display = 'none'; });
+document.getElementById('profileBackBtn').addEventListener('click', ()=>{
+  if(account.onboarded){
+    hideScreens();
+  } else {
+    showAuthScreen();
+  }
+});
+document.getElementById('profileSkipBtn').addEventListener('click', ()=>{
+  showWorkoutPicker();
+});
 
 /* ---------- STEP 2: build goal cards ---------- */
 const goalList = document.getElementById('goalList');
@@ -1544,6 +1802,17 @@ function renderWorkout(){
       this.textContent = showing ? '– Hide tip' : '+ Show me how';
     });
   });
+}
+
+/* ---------- ONBOARDING GATE ---------- */
+// Runs last, after every function/handler above is defined. First-ever visit: welcome screen
+// (Google/email sign-in) -> profile creation -> Step 1. Returning visits that already finished
+// or skipped through that sequence go straight to Step 1 — see `showWorkoutPicker` for where
+// `account.onboarded` gets set.
+if(account.onboarded){
+  showWorkoutPicker();
+} else {
+  showAuthScreen();
 }
 </script>
 </body>
